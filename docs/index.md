@@ -6,7 +6,7 @@ The goal of this tutorial is for you to have Music API ready to receive songs, a
 
 Requirements list:
 
-1. Python 3.13
+1. Python 3.14
 2. Git
 3. [uv](https://docs.astral.sh/uv/)
 
@@ -23,7 +23,7 @@ Felipe de Morais.
 🐍
 
 
-When I'm not coding, you'll find me rolling on the mats as a [Brazilian] Jiu Jitsu Blue Belt, embracing the discipline and challenges of the sport. Because life needs a furry friend, I train my dog solo, which has been an incredibly rewarding experience. 🐕
+When I'm not coding, you'll find me rolling on the mats as a [Brazilian] Jiu Jitsu Brown Belt, embracing the discipline and challenges of the sport. Because life needs a furry friend, I train my dog solo, which has been an incredibly rewarding experience. 🐕
 
 
 
@@ -251,7 +251,7 @@ Until here we just looked at Django concepts. Now we will dive into Django Rest 
 From now on we will dive into DRF specific work.
 The concept I want to present you is the Serializer. That is responsible for parse the data received(usually through a HTTP request, since we are creating an API) into python native types, and sometime into our Django models.
 
-Serializers are deeply inspired into [Django Forms](https://docs.djangoproject.com/en/5.0/topics/forms/#forms-in-django) and [Django Model Forms](https://docs.djangoproject.com/en/5.0/topics/forms/modelforms/)
+Serializers are deeply inspired into [Django Forms](https://docs.djangoproject.com/en/6.1/topics/forms/#forms-in-django) and [Django Model Forms](https://docs.djangoproject.com/en/6.1/topics/forms/modelforms/)
 
 So now we will use our Artist model to create our first endpoint.
 
@@ -567,6 +567,53 @@ Now we have 2 resources here, artists and albums
 ![list-artist-album.png](images/list-artist-album.png)
 
 I hope that at this time you understand the amount of shortcuts DRF gives you at the same time, if you want to customize it, it's still possible.
+
+### A planned error: partial updates
+
+Our album endpoint has a bug, and we are going to find it on purpose.
+
+Open an album in the Browsable API, for example [http://127.0.0.1:8000/albums/1/](http://127.0.0.1:8000/albums/1/). In the form at the bottom, open the "Raw data" tab, send only one field and click the `PATCH` button.
+
+```json
+{
+    "title": "A new title"
+}
+```
+
+Instead of the updated album, you get a server error. In the terminal running `uv run task run` the traceback ends like this:
+
+```shell
+  File ".../rest_framework/serializers.py", line 205, in save
+    self.instance = self.update(self.instance, validated_data)
+                    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ".../first_api/music/serializers.py", line 26, in update
+    artist_data = validated_data.pop('artist')
+KeyError: 'artist'
+```
+
+A `PATCH` is a partial update, so the request only sends the fields you want to change. Here we sent only `title`, so there is no `artist` inside `validated_data`. The `validated_data.pop('artist')` line expects it to always be there, and raises a `KeyError`.
+
+To fix it, give `pop` a default value and only change the artist when it was sent. The `update` method in `music/serializers.py` becomes:
+
+```python
+    def update(self, album, validated_data):
+        artist_data = validated_data.pop('artist', None)
+        if artist_data is not None:
+            artist, created = Artist.objects.get_or_create(name=artist_data['name'])
+            album.artist = artist
+
+        album.title = validated_data.get('title', album.title)
+        album.release_year = validated_data.get('release_year', album.release_year)
+        album.save()
+
+        return album
+```
+
+1. `validated_data.pop('artist', None)` returns `None` when `artist` was not sent, instead of raising a `KeyError`
+2. We only get or create the artist, and set it on the album, when it was sent
+3. `title` and `release_year` already keep their old values when they are missing
+
+Send the same `PATCH` again. Now you get a `200 OK` with the updated album, and a full update with `PUT` still works as before.
 
 ## Building an API - Part III
 
