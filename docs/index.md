@@ -106,7 +106,7 @@ Now we are going to dive into the Django world, creating the Music app we are go
 
 ```shell
 cd first_api
-./manage.py startapp music
+uv run python manage.py startapp music
 ```
 
 This will create the app structure for us. Something similar to this below:
@@ -334,8 +334,8 @@ Now to see it all working together we need to create the migrations for our mode
 
 ```shell
 cd first_api
-./manage.py makemigrations music
-./manage.py migrate music
+uv run python manage.py makemigrations music
+uv run python manage.py migrate music
 cd ..
 uv run task run
 ```
